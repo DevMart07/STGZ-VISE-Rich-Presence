@@ -1,0 +1,4 @@
+# Add only a station hash and its confirmed official display name.
+# Format: 0x12345678=Official station name
+# The example hash is a format placeholder, not a station mapping.
+# Read the Vise_RPC_V2 radio diagnostics in vise.log for the observed hash.
