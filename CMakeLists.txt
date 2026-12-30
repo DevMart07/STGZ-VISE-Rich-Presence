@@ -1,5 +1,5 @@
-﻿cmake_minimum_required(VERSION 3.25)
-project(Vise_RPC_V2 VERSION 0.4.0 LANGUAGES C CXX)
+cmake_minimum_required(VERSION 3.25)
+project(Vise_RPC_V2 VERSION 0.4.1 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Vise_RPC_V2 requires Windows x64 and MSVC.")

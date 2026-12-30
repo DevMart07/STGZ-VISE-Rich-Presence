@@ -229,7 +229,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host_api, vise_plugin_info_v1* info) {
     info->abi_major = VISE_ABI_MAJOR;
     info->abi_minor = VISE_ABI_MINOR;
     info->name = {"Vise_RPC_V2 Telemetry", sizeof("Vise_RPC_V2 Telemetry") - 1};
-    info->version = {"0.4.0", sizeof("0.4.0") - 1};
+    info->version = {"0.4.1", sizeof("0.4.1") - 1};
     info->author = {"Vise_RPC_V2", sizeof("Vise_RPC_V2") - 1};
 
     const auto status = host.register_tick(telemetry_tick, nullptr, &g_tick_handle);

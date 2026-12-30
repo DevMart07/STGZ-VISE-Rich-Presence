@@ -1,6 +1,8 @@
 # STGZ VISE Rich Presence
 
-Version 0.4.0 · Windows x64 · Mart / STGZ
+Version 0.4.1 · Windows x64 · Mart / STGZ
+
+Activity now uses one line, for example Driving as Lucia in Vice City at 180 km/h. A tuned radio station appears on that same line. Existing custom station mappings remain compatible.
 
 This VISE plugin sends game activity to the local Discord desktop client using its IPC pipe. It may show your character, location, mission, driving speed, radio station and elapsed play time. It includes a community link. Discord controls who can see your activity.
 

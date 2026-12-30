@@ -22,6 +22,8 @@ static void check_packet(const char* details, const char* state) {
     assert(strstr(payload, "\"cmd\":\"SET_ACTIVITY\""));
     assert(strstr(payload, "\"timestamps\":{\"start\":123}"));
     assert(strstr(payload, "https://discord.gg/stgz"));
+    assert(strstr(payload, "\"small_image\""));
+    assert(strstr(payload, "\"buttons\""));
     if (*state) assert(strstr(payload, state));
     else assert(!strstr(payload, "\"state\""));
     CloseHandle(writer);
@@ -49,7 +51,8 @@ static void check(const char* label, uint32_t presence, uint32_t ped, int drivin
     assert(strcmp(details, expected_details) == 0);
     assert(strcmp(state, expected_state) == 0);
     build_activity_payload(payload, sizeof(payload), 42, 123, 1, details, state);
-    assert(strstr(payload, details) != NULL && strstr(payload, state) != NULL);
+    assert(strstr(payload, details) != NULL && !strstr(payload, "\"state\""));
+    assert(utf16_units(details) <= DISCORD_TEXT_MAX);
     check_packet(details, state);
     printf("%s\n  Details: %s\n  State: %s\n", label, details, state);
 }
@@ -65,30 +68,33 @@ int main(void) {
     assert(vise_rpc_v2_radio_update(&f, 1, 999, 999) == 0);
     assert(vise_rpc_v2_radio_update(&f, 1, 0, 999) == 0);
     check("1 Jason driving", PRES_AMBIENT, PED_JASON, 1, 85, 0, 0, "Flash FM",
-          EMOJI_DRIVING " Driving", "As Jason, driving through Vice City at 85 km/h" SEP_DOT "Listening to Flash FM");
+          "Driving as Jason in Vice City at 85 km/h" SEP_DOT "Flash FM", "");
     check("2 Lucia driving", PRES_AMBIENT, PED_LUCIA, 1, 65, 0, 0, "Cocoteo FM",
-          EMOJI_DRIVING " Driving", "As Lucia, driving through Vice City at 65 km/h" SEP_DOT "Listening to Cocoteo FM");
+          "Driving as Lucia in Vice City at 65 km/h" SEP_DOT "Cocoteo FM", "");
+    check("Lucia at speed", PRES_AMBIENT, PED_LUCIA, 1, 180, 0, 0, NULL,
+          "Driving as Lucia in Vice City at 180 km/h", "");
+    check("Unknown character", PRES_AMBIENT, 0, 1, 0, 0, 0, NULL, "Driving in Vice City", "");
     check("3 Radio off", PRES_AMBIENT, PED_JASON, 1, 85, 0, 0, NULL,
-          EMOJI_DRIVING " Driving", "As Jason, driving through Vice City at 85 km/h");
+          "Driving as Jason in Vice City at 85 km/h", "");
     check("4 Walking", PRES_AMBIENT, PED_LUCIA, 0, 0, 0, 0, NULL,
-          EMOJI_WALKING " Walking", "As Lucia, exploring Vice City");
+          "Exploring as Lucia in Vice City", "");
     check("5 Wanted", PRES_WANTED, PED_JASON, 0, 0, 2, 0, NULL,
-          EMOJI_WANTED " Wanted", "As Jason, wanted in Vice City");
+          "Wanted as Jason in Vice City", "");
     check("6 Story", PRES_STORY, PED_LUCIA, 0, 0, 0, 1, NULL,
-          EMOJI_STORY " Story Mission", "As Lucia, on a mission in Vice City");
+          "On a mission as Lucia in Vice City", "");
     check("7 Station changed", PRES_AMBIENT, PED_JASON, 1, 85, 0, 0, "Cocoteo FM",
-          EMOJI_DRIVING " Driving", "As Jason, driving through Vice City at 85 km/h" SEP_DOT "Listening to Cocoteo FM");
+          "Driving as Jason in Vice City at 85 km/h" SEP_DOT "Cocoteo FM", "");
     check("8 Switched off", PRES_AMBIENT, PED_JASON, 1, 85, 0, 0, NULL,
-          EMOJI_DRIVING " Driving", "As Jason, driving through Vice City at 85 km/h");
+          "Driving as Jason in Vice City at 85 km/h", "");
     check("9 Left vehicle", PRES_AMBIENT, PED_JASON, 0, 0, 0, 0, NULL,
-          EMOJI_WALKING " Walking", "As Jason, exploring Vice City");
+          "Exploring as Jason in Vice City", "");
     char payload[1536];
     build_activity_payload(payload, sizeof(payload), 42, 123, 1, LOADING_DETAILS, "");
     assert(strstr(payload, LOADING_DETAILS) && !strstr(payload, "\"state\""));
     check_packet(LOADING_DETAILS, "");
     printf("10 Loading: %s\n", LOADING_DETAILS);
     check("11 Returned from loading", PRES_AMBIENT, PED_LUCIA, 0, 0, 0, 0, NULL,
-          EMOJI_WALKING " Walking", "As Lucia, exploring Vice City");
+          "Exploring as Lucia in Vice City", "");
     puts("All fixture and radio filter assertions passed.");
     return 0;
 }

@@ -468,93 +468,69 @@ static size_t utf16_units(const char* s) {
     return n;
 }
 
-static bool starts_with(const char* s, const char* prefix) {
-    while (*prefix) if (*s++ != *prefix++) return false;
-    return true;
-}
-
 static const char* region_name(uint32_t hash) {
     for (size_t i = 0; i < sizeof(REGION_TABLE) / sizeof(REGION_TABLE[0]); ++i)
         if (REGION_TABLE[i].hash == hash) return REGION_TABLE[i].name;
     return NULL;
 }
 
-/* Build from the same Vise_RPC_V2 values used by format_presence, without carrying its
-   intermediate separators or character decoration into the final state. */
+/* One activity line. Keep the station, speed and character ahead of optional
+   mission titles when a long name would exceed Discord's text limit. */
 static void apply_telemetry(
     const GamePresenceState* st, const ViseRpcV2Telemetry* tel,
     char* details, size_t details_cap, char* state, size_t state_cap
 ) {
     const bool live = tel->valid && st->pres_hash != PRES_MENU;
     const bool wanted = live && (st->pres_hash == PRES_WANTED || tel->wanted > 0);
-    const bool story = live && tel->mission_active;
+    const bool story = live && !wanted && tel->mission_active;
     const bool driving = live && tel->driving;
     const bool generic = str_equal(details, "Roaming") || str_equal(details, "Idle") ||
         str_equal(details, "Story Mode");
-    const bool walking = live && !driving && !wanted && !story && str_equal(details, "Roaming");
-    const bool drive_detail = driving && generic && !wanted && !story;
-    const char* activity = NULL;
-    if (wanted) activity = EMOJI_WANTED " Wanted";
-    else if (story) activity = EMOJI_STORY " Story Mission";
-    else if (drive_detail) activity = EMOJI_DRIVING " Driving";
-    else if (walking) activity = EMOJI_WALKING " Walking";
-    else if (starts_with(details, "Shopping")) {
-        char original[256];
-        StrBuf o;
-        sb_init(&o, original, sizeof(original)); sb_str(&o, details);
-        StrBuf d;
-        sb_init(&d, details, details_cap); sb_str(&d, EMOJI_SHOPPING " "); sb_str(&d, original);
-    }
-    if (activity) {
-        StrBuf d;
-        sb_init(&d, details, details_cap); sb_str(&d, activity);
-        if (story && !wanted && tel->mission_title[0]) {
-            char titled[256];
-            StrBuf title;
-            sb_init(&title, titled, sizeof(titled));
-            sb_str(&title, activity); sb_str(&title, SEP_DOT); sb_str(&title, tel->mission_title);
-            if (utf16_units(titled) <= DISCORD_TEXT_MAX && title.len < details_cap)
-                sb_str(&d, SEP_DOT), sb_str(&d, tel->mission_title);
-        }
-    }
-
+    const char* action = wanted ? "Wanted" : story ? "On a mission" :
+        driving && generic ? "Driving" : live && str_equal(details, "Roaming") ? "Exploring" : details;
     uint32_t ped = find_param_value(st, KEY_PED);
     const char* who = ped == PED_JASON ? "Jason" : ped == PED_LUCIA ? "Lucia" :
         ped == PED_JASON_AND_LUCIA ? "Jason & Lucia" : NULL;
     uint32_t region = find_param_value(st, KEY_REGION);
     const char* place = region_name(region);
-    bool at = region == 0xB41350D3u || region == 0x2122F4B1u;
-    const char* prep = at ? "at" : (driving && !wanted && !story ? "through" : "in");
-    const char* action = wanted ? "wanted" : story ? "on a mission" :
-        driving ? "driving" : walking ? "exploring" : NULL;
+    const bool at = region == 0xB41350D3u || region == 0x2122F4B1u;
     const char* radio = driving && tel->radio_on && tel->radio_name[0] ? tel->radio_name : NULL;
-
     char built[768];
-    for (int omit = 0; omit < 3; ++omit) {
-        StrBuf b;
-        sb_init(&b, built, sizeof(built));
-        if (who) {
-            sb_str(&b, "As "); sb_str(&b, who);
-            if (action || place) sb_str(&b, ", ");
-        }
-        if (action) sb_str(&b, action);
-        if (place) {
-            if (action) sb_char(&b, ' ');
-            if (!walking || at) { sb_str(&b, prep); sb_char(&b, ' '); }
-            sb_str(&b, place);
-        }
-        if (!who && built[0] >= 'a' && built[0] <= 'z') built[0] -= 'a' - 'A';
-        if (driving && tel->speed_kmh > 0 && omit < 1) {
-            sb_str(&b, " at "); sb_u64(&b, (uint64_t)tel->speed_kmh); sb_str(&b, " km/h");
-        }
-        if (radio) {
-            if (b.len) sb_str(&b, SEP_DOT);
-            sb_str(&b, "Listening to "); sb_str(&b, radio);
-        }
-        if (utf16_units(built) <= DISCORD_TEXT_MAX) break;
-        if (omit == 1) place = NULL;
+    StrBuf b;
+    sb_init(&b, built, sizeof(built));
+    sb_str(&b, action);
+    if (who) {
+        sb_str(&b, " as ");
+        sb_str(&b, who);
     }
-    copy_utf8_bounded(state, state_cap, built);
+    if (place) {
+        sb_str(&b, at ? " at " : " in ");
+        sb_str(&b, place);
+    }
+    if (driving && tel->speed_kmh > 0) {
+        sb_str(&b, " at ");
+        sb_u64(&b, (uint64_t)tel->speed_kmh);
+        sb_str(&b, " km/h");
+    }
+    if (radio) {
+        sb_str(&b, SEP_DOT);
+        sb_str(&b, radio);
+    }
+    if (story && tel->mission_title[0]) {
+        size_t used = b.len;
+        sb_str(&b, SEP_DOT);
+        sb_str(&b, tel->mission_title);
+        if (utf16_units(built) > DISCORD_TEXT_MAX || b.len >= details_cap) built[used] = '\0';
+    }
+    size_t units = 0;
+    for (char* pos = built; *pos; ++pos) {
+        const uint8_t c = (uint8_t)*pos;
+        if ((c & 0xC0u) == 0x80u) continue;
+        units += (c & 0xF8u) == 0xF0u ? 2u : 1u;
+        if (units > DISCORD_TEXT_MAX) { *pos = '\0'; break; }
+    }
+    copy_utf8_bounded(details, details_cap, built);
+    if (state_cap) state[0] = '\0';
 }
 /* ---------------- PE & RVA-independent PresenceState AOB Scanner ---------------- */
 
