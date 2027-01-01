@@ -1,7 +1,7 @@
 /*
  * Lightweight, CRT-free Discord Rich Presence mod for Grand Theft Auto VI (larp / darner).
  *
- * - App ID read exclusively from GTA6_RPC_APP_ID environment variable (none stored in binary).
+ * - Use the public Discord application ID unless a valid override is supplied.
  * - RVA-independent AOB scan for GamePresenceState (no .text patches or hooks).
  * - Pure Win32 named-pipe IPC (KERNEL32.dll only).
  *
@@ -778,13 +778,26 @@ static bool discord_drain_nonblocking(HANDLE pipe) {
     }
 }
 
-static bool read_app_id(char* out, size_t cap) {
+static void log_sent_activity(const char* payload, DWORD length);
+static void log_status(const char* message) {
+    DWORD len = 0;
+    while (message[len]) ++len;
+    log_sent_activity(message, len);
+}
+
+static void read_app_id(char* out, size_t cap) {
+    static const char default_id[] = "1579855699519742035";
+    SetLastError(ERROR_SUCCESS);
     DWORD len = GetEnvironmentVariableA(ENV_APP_ID_NAME, out, (DWORD)cap);
-    if (len < 15 || len >= cap) return false;
-    for (DWORD i = 0; i < len; i++) {
-        if (out[i] < '0' || out[i] > '9') return false;
+    bool valid = len >= 15 && len <= 20 && len < cap;
+    for (DWORD i = 0; valid && i < len; ++i) valid = out[i] >= '0' && out[i] <= '9';
+    if (valid) {
+        log_status("Using configured Discord application.");
+        return;
     }
-    return true;
+    log_status(!len && GetLastError() == ERROR_ENVVAR_NOT_FOUND
+        ? "Using built-in Discord application." : "Invalid application override. Using built-in Discord application.");
+    memcpy(out, default_id, sizeof(default_id));
 }
 
 static HANDLE discord_connect(const char* app_id) {
@@ -829,7 +842,7 @@ static HANDLE discord_connect(const char* app_id) {
         }
 
         DiscordIpcHeader rhdr;
-        if (!read_all(pipe, &rhdr, sizeof(rhdr)) || rhdr.length > 64u * 1024u) {
+        if (!read_all(pipe, &rhdr, sizeof(rhdr)) || rhdr.opcode != 1 || rhdr.length > 64u * 1024u) {
             CloseHandle(pipe);
             continue;
         }
@@ -988,9 +1001,8 @@ static DWORD WINAPI rpc_worker_thread(LPVOID unused) {
     (void)unused;
 
     char app_id[32];
-    if (!read_app_id(app_id, sizeof(app_id))) {
-        return 0;
-    }
+    read_app_id(app_id, sizeof(app_id));
+    bool reported_failure = false;
 
     RpcLink link;
     memset(&link, 0, sizeof(link));
@@ -1023,6 +1035,13 @@ static DWORD WINAPI rpc_worker_thread(LPVOID unused) {
             if (last_pipe_attempt == 0 || (now - last_pipe_attempt) >= PIPE_RETRY_INTERVAL_MS) {
                 last_pipe_attempt = now;
                 link.pipe = discord_connect(app_id);
+                if (link.pipe != INVALID_HANDLE_VALUE) {
+                    log_status("Discord IPC connected.");
+                    reported_failure = false;
+                } else if (!reported_failure) {
+                    log_status("Discord IPC unavailable or handshake rejected. Start Discord desktop and check activity sharing. Retrying.");
+                    reported_failure = true;
+                }
                 link.has_sent = false;
             }
         }

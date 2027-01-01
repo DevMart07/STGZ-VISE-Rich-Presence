@@ -58,6 +58,19 @@ static void check(const char* label, uint32_t presence, uint32_t ped, int drivin
 }
 
 int main(void) {
+    char app_id[32];
+    SetEnvironmentVariableA("VISE_RPC_V2_DIAGNOSTICS", "0");
+    SetEnvironmentVariableA(ENV_APP_ID_NAME, NULL);
+    read_app_id(app_id, sizeof(app_id));
+    assert(!strcmp(app_id, "1579855699519742035"));
+    SetEnvironmentVariableA(ENV_APP_ID_NAME, "not-an-id");
+    read_app_id(app_id, sizeof(app_id));
+    assert(!strcmp(app_id, "1579855699519742035"));
+    SetEnvironmentVariableA(ENV_APP_ID_NAME, "123456789012345678");
+    read_app_id(app_id, sizeof(app_id));
+    assert(!strcmp(app_id, "123456789012345678"));
+    puts("Default, invalid and explicit application ID checks passed.");
+
     SetEnvironmentVariableA("VISE_RPC_V2_RPC_DIAGNOSTICS", "0");
     ViseRpcV2RadioFilter f = {0};
     assert(vise_rpc_v2_radio_update(&f, 1, 123, 999) == 0);

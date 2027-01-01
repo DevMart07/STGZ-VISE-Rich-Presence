@@ -1,6 +1,6 @@
 # STGZ VISE Rich Presence
 
-Version 0.4.1 · Windows x64 · Mart / STGZ
+Version 0.4.2 · Windows x64 · Mart / STGZ
 
 Activity now uses one line, for example Driving as Lucia in Vice City at 180 km/h. A tuned radio station appears on that same line. Existing custom station mappings remain compatible.
 
@@ -8,7 +8,7 @@ This VISE plugin sends game activity to the local Discord desktop client using i
 
 ## Installation
 
-Use StG Engine Recommended setup or place the contents of the release archive's plugins folder in the VISE plugins folder. Keep just one Vise_RPC_V2.asi. The station list is optional. Preserve your existing Vise_RPC_V2_RadioStations.txt when updating. Set GTA6_RPC_APP_ID in the game environment to the decimal application ID of your Discord application and restart the launcher. No application ID or credentials are bundled. Do not enter a Discord token. Without an ID the plugin cannot publish activity. Run the Discord desktop app before playing.
+Use StG Engine Recommended setup or place the contents of the release archive's plugins folder in the VISE plugins folder. Keep just one Vise_RPC_V2.asi. The station list is optional. Preserve your existing Vise_RPC_V2_RadioStations.txt when updating. The plugin uses the public Grand Theft Auto VI Discord application by default. A valid decimal GTA6_RPC_APP_ID overrides it. Missing or malformed values use the built-in ID. Never enter a Discord token. Run the Discord desktop app before playing.
 
 The optional local Vise_RPC_V2.diagnostic.log contains activity details. Set VISE_RPC_V2_DIAGNOSTICS=0 before launch to suppress it. Keep logs private. To stop sharing, disable the plugin in Mods with the game closed.
 
